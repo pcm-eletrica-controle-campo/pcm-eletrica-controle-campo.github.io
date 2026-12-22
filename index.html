@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>PCM — Planejamento de Campo Elétrica</title>
+<style>
+  :root {
+    --bg: #F4F5F7;
+    --surface: #FFFFFF;
+    --border: #E0E3E8;
+    --text: #222222;
+    --muted: #5F6672;
+    --brand: #F3C407;
+    --brand-dark: #D9AE00;
+    --ok: #1E7E4E;
+    --warn: #B88600;
+    --crit: #C62828;
+    --info: #2C5E9E;
+    --radius: 10px;
+  }
+  * { box-sizing: border-box; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; }
+  body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 40px; }
+
+  header {
+    background: var(--surface);
+    border-bottom: 2px solid var(--brand);
+    padding: 12px 16px;
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    position: sticky; top: 0; z-index: 20;
+  }
+  .brand-area { display: flex; align-items: center; gap: 10px; }
+  .brand-area img { height: 28px; object-fit: contain; }
+  .brand-title { font-size: 13px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; line-height: 1.15; }
+  .brand-sub { font-size: 11px; color: var(--muted); font-weight: 500; }
+  input[type="date"] {
+    border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
+    font-size: 13px; font-weight: 600; background: #FAFBFC; color: var(--text);
+  }
+
+  .container { max-width: 760px; margin: 0 auto; padding: 14px; }
+
+  .pending-banner {
+    display: none; background: #FFF8E1; border: 1px solid var(--brand);
+    border-radius: var(--radius); padding: 10px 12px; margin-bottom: 12px;
+    font-size: 13px; justify-content: space-between; align-items: center; gap: 10px;
+  }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 14px; margin-bottom: 12px;
+  }
+  .card.supervisor { border-left: 4px solid var(--text); }
+  .card.equipe { border-left: 4px solid var(--brand); cursor: pointer; transition: border-color .15s; }
+  .card.equipe:active { transform: scale(0.995); }
+
+  .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+  .eq-name { font-size: 16px; font-weight: 700; }
+  .eq-frente {
+    display: inline-block; margin-top: 3px; font-size: 12px; font-weight: 600;
+    color: var(--muted); background: #F0F2F5; padding: 2px 8px; border-radius: 99px;
+  }
+  .badge {
+    font-size: 11px; font-weight: 700; padding: 3px 8px; border-radius: 99px;
+    text-transform: uppercase; letter-spacing: 0.3px;
+  }
+  .b-pend { background: #F0F2F5; color: var(--muted); }
+  .b-ok { background: #E6F4EC; color: var(--ok); }
+  .b-off { background: #FFF8E1; color: var(--warn); }
+  .eq-meta { margin-top: 8px; font-size: 12px; color: var(--muted); display: flex; gap: 12px; flex-wrap: wrap; }
+
+  .btn {
+    border: 1px solid var(--border); background: var(--surface); color: var(--text);
+    padding: 9px 13px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+  }
+  .btn-primary { background: var(--brand); border-color: var(--brand-dark); color: #111; }
+  .btn-dark { background: var(--text); border-color: var(--text); color: #FFF; }
+  .btn-sm { padding: 5px 9px; font-size: 12px; }
+  .btn-block { width: 100%; }
+  .actions-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+
+  label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 12px 0 4px; text-transform: uppercase; }
+  input[type="text"], textarea, select {
+    width: 100%; border: 1px solid var(--border); border-radius: 8px;
+    padding: 9px 10px; font-size: 14px; background: #FAFBFC; color: var(--text);
+  }
+  textarea { min-height: 70px; resize: vertical; }
+
+  /* Modal / Tela da Equipe */
+  .modal-bg {
+    display: none; position: fixed; inset: 0; background: rgba(18,20,23,0.55);
+    z-index: 50; overflow-y: auto; padding: 12px;
+  }
+  .modal {
+    background: var(--surface); max-width: 720px; margin: 10px auto 30px;
+    border-radius: 12px; border: 1px solid var(--border); overflow: hidden;
+  }
+  .modal-head {
+    padding: 12px 14px; background: #FAFBFC; border-bottom: 1px solid var(--border);
+    display: flex; justify-content: space-between; align-items: center;
+  }
+  .modal-body { padding: 14px; }
+
+  .worker-row {
+    display: flex; align-items: center; gap: 6px; padding: 6px 0;
+    border-bottom: 1px solid #F0F2F5;
+  }
+  .worker-row input[type="text"] { flex: 1; padding: 6px 8px; font-size: 13px; }
+  .worker-row select { width: 145px; padding: 6px 6px; font-size: 12px; font-weight: 600; }
+
+  .mat-row {
+    display: flex; gap: 6px; align-items: center; margin-top: 6px;
+    background: #FAFBFC; border: 1px solid var(--border); padding: 6px 8px; border-radius: 8px;
+  }
+  .mat-row span { flex: 1; font-size: 13px; }
+  .pill-crit { background: #FDECEA; color: var(--crit); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+  .pill-prog { background: #FFF8E1; color: var(--warn); font-size: 11px; font-weight: 700; padding: 2px 7px; border-radius: 99px; }
+
+  .toast {
+    display: none; position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
+    background: #222; color: #FFF; padding: 10px 16px; border-radius: 8px;
+    font-size: 13px; font-weight: 600; z-index: 99; max-width: 90%; text-align: center;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand-area">
+    <img src="PCM_-_Branco-removebg-preview.png" alt="PCM" onerror="this.style.display='none'; document.getElementById('svg-logo').style.display='block';">
+    <svg id="svg-logo" style="display:none;height:26px;" viewBox="0 0 120 36" xmlns="http://www.w3.org/2000/svg">
+      <rect x="0" y="3" width="24" height="7" rx="3" fill="#F3C407"/>
+      <rect x="0" y="14" width="24" height="7" rx="3" fill="#222222"/>
+      <rect x="0" y="25" width="24" height="7" rx="3" fill="#F3C407"/>
+      <text x="32" y="25" font-family="Arial, sans-serif" font-weight="800" font-size="22" fill="#222222">PCM</text>
+    </svg>
+    <div>
+      <div class="brand-title">Planejamento Elétrica</div>
+      <div class="brand-sub">Controle Diário de Campo</div>
+    </div>
+  </div>
+  <input type="date" id="dataAtiva">
+</header>
+
+<div class="container">
+  <div class="pending-banner" id="pendingBanner">
+    <span id="pendingText">0 envio(s) pendente(s) sem sinal.</span>
+    <button class="btn btn-primary btn-sm" onclick="reenviarFila()">Reenviar agora</button>
+  </div>
+
+  <!-- BLOCO DO SUPERVISOR -->
+  <div class="card supervisor">
+    <div class="row-between">
+      <div>
+        <div class="eq-name">Supervisor: Valmir</div>
+        <span class="eq-frente">Alinhamento Geral (fora da chamada)</span>
+      </div>
+      <span class="badge b-pend" id="supBadge">Pendente</span>
+    </div>
+    <label>Diretrizes / Prioridades do dia</label>
+    <textarea id="supAlinhamento" placeholder="Prioridades, alinhamentos gerais com a supervisão..."></textarea>
+    <label>Interferências / Pendências gerais</label>
+    <textarea id="supPendencias" placeholder="Interferências de área, SSMA, frentes travadas..."></textarea>
+    <div style="display:flex; gap:8px; margin-top:10px;">
+      <button class="btn btn-dark" style="flex:1;" onclick="salvarSupervisor()">Salvar Supervisor</button>
+      <button class="btn" onclick="copiarTextoSupervisor()">Copiar</button>
+    </div>
+  </div>
+
+  <!-- AÇÕES RÁPIDAS -->
+  <div class="actions-bar">
+    <button class="btn btn-primary" style="flex:1;" onclick="copiarResumoGeral()">Copiar Resumo do Dia (WhatsApp)</button>
+    <button class="btn" onclick="abrirNovaEquipe()">+ Nova Equipe / Encarregado</button>
+  </div>
+
+  <!-- LISTA DOS CARTÕES DAS EQUIPES -->
+  <div id="listaEquipes"></div>
+</div>
+
+<!-- MODAL DA EQUIPE -->
+<div class="modal-bg" id="modalEquipe">
+  <div class="modal">
+    <div class="modal-head">
+      <strong id="mTitulo">Equipe</strong>
+      <button class="btn btn-sm" onclick="fecharModal('modalEquipe')">Fechar</button>
+    </div>
+    <div class="modal-body">
+      <label>Encarregado</label>
+      <input type="text" id="mEncarregado">
+
+      <label>Frente / Local</label>
+      <input type="text" id="mFrente" placeholder="Ex: Eletrocentro">
+
+      <label>Chamada da Equipe (editável)</label>
+      <div id="mChamada"></div>
+      <div style="display:flex; gap:6px; margin-top:8px;">
+        <input type="text" id="novoEletricista" placeholder="Nome do novo eletricista...">
+        <button class="btn btn-sm" onclick="addEletricista()">+ Adicionar</button>
+      </div>
+
+      <label>Avanço do dia</label>
+      <textarea id="mAvanco" placeholder="Descreva o que a equipe executou hoje..."></textarea>
+
+      <label>Observações (Obrigatório)</label>
+      <textarea id="mObs" placeholder="Observações gerais da equipe, justificativas, interferências..."></textarea>
+
+      <label>Materiais Faltantes / Necessários (Nome livre)</label>
+      <div style="display:flex; gap:6px; flex-wrap:wrap;">
+        <input type="text" id="matItem" style="flex:2; min-width:150px;" placeholder="Ex: 20m cabo 70mm²">
+        <select id="matUrg" style="flex:1; min-width:120px;">
+          <option value="Crítico">Crítico / Bloqueante</option>
+          <option value="Programado">Programado</option>
+        </select>
+        <button class="btn btn-sm" onclick="addMaterial()">+ Incluir</button>
+      </div>
+      <div id="mMateriais"></div>
+
+      <div style="display:flex; gap:8px; margin-top:16px; flex-wrap:wrap;">
+        <button class="btn btn-primary" style="flex:2;" onclick="salvarEquipe()">Salvar Equipe</button>
+        <button class="btn" style="flex:1;" onclick="copiarTextoEquipeAtual()">Copiar Texto</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- MODAL NOVA EQUIPE -->
+<div class="modal-bg" id="modalNova">
+  <div class="modal">
+    <div class="modal-head">
+      <strong>Adicionar Nova Equipe / Encarregado</strong>
+      <button class="btn btn-sm" onclick="fecharModal('modalNova')">Fechar</button>
+    </div>
+    <div class="modal-body">
+      <label>Nome do Encarregado</label>
+      <input type="text" id="novaEqNome" placeholder="Ex: João">
+      <label>Frente / Local inicial</label>
+      <input type="text" id="novaEqFrente" placeholder="Ex: SE-4772">
+      <button class="btn btn-primary btn-block" style="margin-top:14px;" onclick="criarEquipe()">Criar Cartão</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwtH7jS7kAh1nuMpwU8LRFsChai4zz47ewRciUBYhgpD9mLNJqTt1kOfPXqhXfv2T13Xg/exec';
+
+const STATUS_OPTS = [
+  'Presente',
+  'Falta',
+  'Atestado',
+  'Remanejado',
+  'Treinamento/DDS',
+  'Férias/Afastamento'
+];
+
+const EQUIPES_PADRAO = [
+  { id: 'evandro', nome: 'Evandro', frente: 'Eletrocentro', eletricistas: ['Eletricista 1', 'Eletricista 2'] },
+  { id: 'oldair', nome: 'Oldair', frente: 'CX-4122/Sep.Magnética', eletricistas: ['Eletricista 1', 'Eletricista 2'] },
+  { id: 'marcos', nome: 'Marcos', frente: 'CX-4133/Flotação', eletricistas: ['Eletricista 1', 'Eletricista 2'] },
+  { id: 'ernane', nome: 'Ernane', frente: 'CX-4110/CX-4111', eletricistas: ['Eletricista 1', 'Eletricista 2'] },
+  { id: 'balangao', nome: 'Balangão', frente: 'Eletrocentro', eletricistas: ['Eletricista 1', 'Eletricista 2'] }
+];
+
+let equipes = JSON.parse(localStorage.getItem('pcm_equipes')) || EQUIPES_PADRAO;
+let fila = JSON.parse(localStorage.getItem('pcm_fila')) || [];
+let registros = JSON.parse(localStorage.getItem('pcm_registros')) || {};
+let eqAtualId = null;
+let tempChamada = [];
+let tempMateriais = [];
+
+const dataInput = document.getElementById('dataAtiva');
+dataInput.value = new Date().toISOString().split('T')[0];
+dataInput.addEventListener('change', renderTudo);
+
+function salvarLocal() {
+  localStorage.setItem('pcm_equipes', JSON.stringify(equipes));
+  localStorage.setItem('pcm_fila', JSON.stringify(fila));
+  localStorage.setItem('pcm_registros', JSON.stringify(registros));
+}
+
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.style.display = 'block';
+  setTimeout(() => t.style.display = 'none', 2600);
+}
+
+function chaveDia(id) {
+  return dataInput.value + '__' + id;
+}
+
+function renderTudo() {
+  renderFila();
+  renderSupervisor();
+  renderEquipes();
+}
+
+function renderFila() {
+  const banner = document.getElementById('pendingBanner');
+  if (fila.length > 0) {
+    banner.style.display = 'flex';
+    document.getElementById('pendingText').textContent = `${fila.length} envio(s) aguardando sinal.`;
+  } else {
+    banner.style.display = 'none';
+  }
+}
+
+function renderSupervisor() {
+  const reg = registros[chaveDia('supervisor')];
+  document.getElementById('supAlinhamento').value = reg?.alinhamento || '';
+  document.getElementById('supPendencias').value = reg?.pendencias || '';
+  const b = document.getElementById('supBadge');
+  if (!reg) { b.textContent = 'Pendente'; b.className = 'badge b-pend'; }
+  else if (reg.sync === 'ok') { b.textContent = 'Salvo'; b.className = 'badge b-ok'; }
+  else { b.textContent = 'Offline'; b.className = 'badge b-off'; }
+}
+
+function renderEquipes() {
+  const el = document.getElementById('listaEquipes');
+  el.innerHTML = '';
+  equipes.forEach(eq => {
+    const reg = registros[chaveDia(eq.id)];
+    const presentes = reg ? reg.chamada.filter(c => c.status === 'Presente').length : eq.eletricistas.length;
+    const total = reg ? reg.chamada.length : eq.eletricistas.length;
+    const mats = reg ? reg.materiais.length : 0;
+
+    let badge = '<span class="badge b-pend">Pendente</span>';
+    if (reg && reg.sync === 'ok') badge = '<span class="badge b-ok">Salvo</span>';
+    else if (reg && reg.sync !== 'ok') badge = '<span class="badge b-off">Offline</span>';
+
+    const div = document.createElement('div');
+    div.className = 'card equipe';
+    div.onclick = () => abrirEquipe(eq.id);
+    div.innerHTML = `
+      <div class="row-between">
+        <div>
+          <div class="eq-name">${eq.nome}</div>
+          <span class="eq-frente">${reg?.frente || eq.frente}</span>
+        </div>
+        ${badge}
+      </div>
+      <div class="eq-meta">
+        <span>Efetivo: <strong>${presentes}/${total}</strong></span>
+        <span>Materiais: <strong>${mats}</strong></span>
+      </div>
+    `;
+    el.appendChild(div);
+  });
+}
+
+function abrirEquipe(id) {
+  eqAtualId = id;
+  const eq = equipes.find(e => e.id === id);
+  const reg = registros[chaveDia(id)];
+
+  document.getElementById('mTitulo').textContent = 'Equipe — ' + eq.nome;
+  document.getElementById('mEncarregado').value = eq.nome;
+  document.getElementById('mFrente').value = reg?.frente || eq.frente;
+  document.getElementById('mAvanco').value = reg?.avanco || '';
+  document.getElementById('mObs').value = reg?.observacoes || '';
+
+  tempChamada = reg?.chamada
+    ? JSON.parse(JSON.stringify(reg.chamada))
+    : eq.eletricistas.map(nome => ({ nome, status: 'Presente' }));
+
+  tempMateriais = reg?.materiais
+    ? JSON.parse(JSON.stringify(reg.materiais))
+    : [];
+
+  renderModalChamada();
+  renderModalMateriais();
+  document.getElementById('modalEquipe').style.display = 'block';
+}
+
+function fecharModal(id) {
+  document.getElementById(id).style.display = 'none';
+}
+
+function renderModalChamada() {
+  const box = document.getElementById('mChamada');
+  box.innerHTML = '';
+  tempChamada.forEach((p, idx) => {
+    const row = document.createElement('div');
+    row.className = 'worker-row';
+    const opts = STATUS_OPTS.map(s => `<option value="${s}" ${p.status===s?'selected':''}>${s}</option>`).join('');
+    row.innerHTML = `
+      <input type="text" value="${p.nome}" onchange="tempChamada[${idx}].nome=this.value">
+      <select onchange="tempChamada[${idx}].status=this.value">${opts}</select>
+      <button class="btn btn-sm" onclick="tempChamada.splice(${idx},1);renderModalChamada()">✕</button>
+    `;
+    box.appendChild(row);
+  });
+}
+
+function addEletricista() {
+  const inp = document.getElementById('novoEletricista');
+  const nome = inp.value.trim();
+  if (!nome) return;
+  tempChamada.push({ nome, status: 'Presente' });
+  inp.value = '';
+  renderModalChamada();
+}
+
+function renderModalMateriais() {
+  const box = document.getElementById('mMateriais');
+  box.innerHTML = '';
+  tempMateriais.forEach((m, idx) => {
+    const row = document.createElement('div');
+    row.className = 'mat-row';
+    const pill = m.urgencia === 'Crítico' ? 'pill-crit' : 'pill-prog';
+    row.innerHTML = `
+      <span>${m.item}</span>
+      <span class="${pill}">${m.urgencia}</span>
+      <button class="btn btn-sm" onclick="tempMateriais.splice(${idx},1);renderModalMateriais()">✕</button>
+    `;
+    box.appendChild(row);
+  });
+}
+
+function addMaterial() {
+  const item = document.getElementById('matItem').value.trim();
+  const urgencia = document.getElementById('matUrg').value;
+  if (!item) return;
+  tempMateriais.push({ item, urgencia });
+  document.getElementById('matItem').value = '';
+  renderModalMateriais();
+}
+
+async function enviarServidor(payload) {
+  if (!SCRIPT_URL || SCRIPT_URL.includes('COLE_AQUI')) return false;
+  try {
+    const resp = await fetch(SCRIPT_URL, {
+      method: 'POST',
+      mode: 'no-cors',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+    return true;
+  } catch (e) {
+    return false;
+  }
+}
+
+async function salvarEquipe() {
+  const obs = document.getElementById('mObs').value.trim();
+  if (!obs) {
+    toast('Preencha o campo Observações (obrigatório).');
+    document.getElementById('mObs').focus();
+    return;
+  }
+
+  const eq = equipes.find(e => e.id === eqAtualId);
+  eq.nome = document.getElementById('mEncarregado').value.trim() || eq.nome;
+  eq.frente = document.getElementById('mFrente').value.trim() || eq.frente;
+  eq.eletricistas = tempChamada.map(p => p.nome);
+
+  const payload = {
+    tipo: 'equipe',
+    data: dataInput.value,
+    encarregado: eq.nome,
+    frente: eq.frente,
+    chamada: tempChamada,
+    avanco: document.getElementById('mAvanco').value.trim(),
+    observacoes: obs,
+    materiais: tempMateriais
+  };
+
+  const ok = await enviarServidor(payload);
+  registros[chaveDia(eq.id)] = { ...payload, sync: ok ? 'ok' : 'pendente' };
+  if (!ok) {
+    fila.push({ key: chaveDia(eq.id), payload });
+    toast('Salvo localmente (pendente de sinal). Use "Copiar Texto" por garantia.');
+  } else {
+    toast('Equipe salva na planilha!');
+  }
+
+  salvarLocal();
+  renderTudo();
+  fecharModal('modalEquipe');
+}
+
+async function salvarSupervisor() {
+  const payload = {
+    tipo: 'supervisor',
+    data: dataInput.value,
+    supervisor: 'Valmir',
+    alinhamento: document.getElementById('supAlinhamento').value.trim(),
+    pendencias: document.getElementById('supPendencias').value.trim()
+  };
+
+  const ok = await enviarServidor(payload);
+  registros[chaveDia('supervisor')] = { ...payload, sync: ok ? 'ok' : 'pendente' };
+  if (!ok) {
+    fila.push({ key: chaveDia('supervisor'), payload });
+    toast('Supervisor salvo localmente (pendente de sinal).');
+  } else {
+    toast('Supervisor salvo na planilha!');
+  }
+
+  salvarLocal();
+  renderTudo();
+}
+
+async function reenviarFila() {
+  const novaFila = [];
+  for (const item of fila) {
+    const ok = await enviarServidor(item.payload);
+    if (ok) {
+      if (registros[item.key]) registros[item.key].sync = 'ok';
+    } else {
+      novaFila.push(item);
+    }
+  }
+  fila = novaFila;
+  salvarLocal();
+  renderTudo();
+  toast(fila.length === 0 ? 'Fila reenviada!' : `${fila.length} item(ns) ainda sem sinal.`);
+}
+
+function abrirNovaEquipe() {
+  document.getElementById('modalNova').style.display = 'block';
+}
+
+function criarEquipe() {
+  const nome = document.getElementById('novaEqNome').value.trim();
+  const frente = document.getElementById('novaEqFrente').value.trim() || 'Nova Frente';
+  if (!nome) return;
+  const id = 'eq_' + Date.now();
+  equipes.push({ id, nome, frente, eletricistas: ['Eletricista 1'] });
+  salvarLocal();
+  renderTudo();
+  document.getElementById('novaEqNome').value = '';
+  document.getElementById('novaEqFrente').value = '';
+  fecharModal('modalNova');
+  toast('Nova equipe adicionada!');
+}
+
+function copiarTexto(txt) {
+  navigator.clipboard.writeText(txt).then(() => toast('Texto copiado!'));
+}
+
+function copiarTextoEquipeAtual() {
+  const nome = document.getElementById('mEncarregado').value;
+  const frente = document.getElementById('mFrente').value;
+  const avanco = document.getElementById('mAvanco').value;
+  const obs = document.getElementById('mObs').value;
+  const aus = tempChamada.filter(p => p.status !== 'Presente').map(p => `- ${p.nome}: ${p.status}`).join('\n') || 'Nenhum';
+  const mats = tempMateriais.map(m => `- [${m.urgencia}] ${m.item}`).join('\n') || 'Nenhum';
+  const txt = `*PCM - ${dataInput.value}*\n*Encarregado:* ${nome} (${frente})\n*Ausências:*\n${aus}\n*Avanço:* ${avanco || '-'}\n*Observações:* ${obs || '-'}\n*Materiais:*\n${mats}`;
+  copiarTexto(txt);
+}
+
+function copiarTextoSupervisor() {
+  const a = document.getElementById('supAlinhamento').value || '-';
+  const p = document.getElementById('supPendencias').value || '-';
+  copiarTexto(`*PCM - ${dataInput.value}*\n*Supervisor: Valmir*\n*Diretrizes:* ${a}\n*Interferências:* ${p}`);
+}
+
+function copiarResumoGeral() {
+  let out = `*PCM - RESUMO DIÁRIO ELÉTRICA (${dataInput.value})*\n\n`;
+  const sup = registros[chaveDia('supervisor')];
+  out += `*Supervisor: Valmir*\nDiretrizes: ${sup?.alinhamento || '-'}\nInterferências: ${sup?.pendencias || '-'}\n\n`;
+
+  equipes.forEach(eq => {
+    const r = registros[chaveDia(eq.id)];
+    if (!r) { out += `*${eq.nome}* (${eq.frente}) — Pendente\n\n`; return; }
+    const pres = r.chamada.filter(c => c.status === 'Presente').length;
+    const aus = r.chamada.filter(c => c.status !== 'Presente').map(c => `${c.nome} (${c.status})`).join(', ') || 'Sem faltas';
+    const mats = r.materiais.map(m => `[${m.urgencia}] ${m.item}`).join('; ') || 'Nenhum';
+    out += `*${r.encarregado}* (${r.frente}) — Efetivo: ${pres}/${r.chamada.length}\n`;
+    out += `Ausências: ${aus}\nAvanço: ${r.avanco || '-'}\nObs.: ${r.observacoes || '-'}\nMateriais: ${mats}\n\n`;
+  });
+  copiarTexto(out);
+}
+
+renderTudo();
+</script>
+</body>
+</html>
