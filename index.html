@@ -3,7 +3,9 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="theme-color" content="#F3C407">
 <title>PCM — Planejamento de Campo Elétrica</title>
+<link rel="manifest" href="manifest.json">
 <style>
   :root {
     --bg: #F4F5F7;
@@ -26,13 +28,14 @@
     background: var(--surface);
     border-bottom: 2px solid var(--brand);
     padding: 12px 16px;
-    display: flex; align-items: center; justify-content: space-between; gap: 12px;
-    position: sticky; top: 0; z-index: 20;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    position: sticky; top: 0; z-index: 20; flex-wrap: wrap;
   }
   .brand-area { display: flex; align-items: center; gap: 10px; }
   .brand-area img { height: 28px; object-fit: contain; }
   .brand-title { font-size: 13px; font-weight: 700; letter-spacing: 0.4px; text-transform: uppercase; line-height: 1.15; }
   .brand-sub { font-size: 11px; color: var(--muted); font-weight: 500; }
+  .header-right { display: flex; align-items: center; gap: 8px; }
   input[type="date"] {
     border: 1px solid var(--border); border-radius: 8px; padding: 7px 10px;
     font-size: 13px; font-weight: 600; background: #FAFBFC; color: var(--text);
@@ -81,13 +84,26 @@
   .actions-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
 
   label { display: block; font-size: 12px; font-weight: 700; color: var(--muted); margin: 12px 0 4px; text-transform: uppercase; }
-  input[type="text"], textarea, select {
+  input[type="text"], input[type="password"], textarea, select {
     width: 100%; border: 1px solid var(--border); border-radius: 8px;
     padding: 9px 10px; font-size: 14px; background: #FAFBFC; color: var(--text);
   }
   textarea { min-height: 70px; resize: vertical; }
 
-  /* Modal / Tela da Equipe */
+  /* Tela de bloqueio (Chave de Acesso) */
+  .lock-screen {
+    position: fixed; inset: 0; background: var(--bg); z-index: 200;
+    display: flex; align-items: center; justify-content: center; padding: 16px;
+  }
+  .lock-card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-top: 4px solid var(--brand); border-radius: 12px;
+    padding: 24px 20px; width: 100%; max-width: 360px; text-align: center;
+  }
+  .lock-card h2 { margin: 8px 0 4px; font-size: 18px; }
+  .lock-card p { margin: 0 0 16px; font-size: 13px; color: var(--muted); }
+
+  /* Modais */
   .modal-bg {
     display: none; position: fixed; inset: 0; background: rgba(18,20,23,0.55);
     z-index: 50; overflow-y: auto; padding: 12px;
@@ -120,11 +136,61 @@
   .toast {
     display: none; position: fixed; bottom: 16px; left: 50%; transform: translateX(-50%);
     background: #222; color: #FFF; padding: 10px 16px; border-radius: 8px;
-    font-size: 13px; font-weight: 600; z-index: 99; max-width: 90%; text-align: center;
+    font-size: 13px; font-weight: 600; z-index: 300; max-width: 90%; text-align: center;
+  }
+
+  /* Área exclusiva para impressão / PDF em 2 folhas */
+  #relatorioPrint { display: none; }
+
+  @media print {
+    @page { size: A4 portrait; margin: 12mm; }
+    body { background: #FFF; padding: 0; color: #111; }
+    header, .container, .modal-bg, .lock-screen, .toast { display: none !important; }
+    #relatorioPrint { display: block !important; font-size: 11.5px; line-height: 1.4; }
+    .print-page { page-break-after: always; }
+    .print-page:last-child { page-break-after: auto; }
+    .print-header {
+      display: flex; justify-content: space-between; align-items: flex-end;
+      border-bottom: 3px solid #F3C407; padding-bottom: 8px; margin-bottom: 14px;
+    }
+    .print-title { font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; }
+    .print-sub { font-size: 12px; color: #555; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .kpi-box {
+      border: 1px solid #DDD; border-top: 3px solid #222; border-radius: 6px;
+      padding: 10px; background: #FAFBFC;
+    }
+    .kpi-box.warn { border-top-color: #C62828; }
+    .kpi-label { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #555; }
+    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; }
+    .print-box {
+      border: 1px solid #DDD; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px;
+      background: #FFF;
+    }
+    .print-box h3 { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; color: #222; border-bottom: 1px solid #EEE; padding-bottom: 4px; }
+    .print-table { width: 100%; border-collapse: collapse; margin-top: 6px; }
+    .print-table th, .print-table td { border: 1px solid #DDD; padding: 6px 8px; text-align: left; font-size: 11px; }
+    .print-table th { background: #F0F2F5; text-transform: uppercase; font-size: 10px; }
+    .eq-detail {
+      border: 1px solid #DDD; border-left: 4px solid #F3C407; border-radius: 6px;
+      padding: 10px 12px; margin-bottom: 10px; break-inside: avoid;
+    }
+    .eq-detail-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
   }
 </style>
 </head>
 <body>
+
+<!-- TELA DE BLOQUEIO (CHAVE DE ACESSO) -->
+<div class="lock-screen" id="lockScreen">
+  <div class="lock-card">
+    <div class="brand-title" style="font-size:15px;">Planejamento Elétrica</div>
+    <h2>Acesso Restrito</h2>
+    <p>Digite a Chave de Acesso para liberar o painel e sincronizar com a planilha.</p>
+    <input type="password" id="chaveInput" placeholder="Chave de Acesso..." onkeydown="if(event.key==='Enter') desbloquearApp()">
+    <button class="btn btn-primary btn-block" style="margin-top:12px;" onclick="desbloquearApp()">Entrar</button>
+  </div>
+</div>
 
 <header>
   <div class="brand-area">
@@ -140,7 +206,10 @@
       <div class="brand-sub">Controle Diário de Campo</div>
     </div>
   </div>
-  <input type="date" id="dataAtiva">
+  <div class="header-right">
+    <input type="date" id="dataAtiva">
+    <button class="btn btn-sm" title="Bloquear / trocar chave" onclick="bloquearApp()">Sair</button>
+  </div>
 </header>
 
 <div class="container">
@@ -170,7 +239,8 @@
 
   <!-- AÇÕES RÁPIDAS -->
   <div class="actions-bar">
-    <button class="btn btn-primary" style="flex:1;" onclick="copiarResumoGeral()">Copiar Resumo do Dia (WhatsApp)</button>
+    <button class="btn btn-primary" style="flex:1; min-width:190px;" onclick="copiarResumoGeral()">Copiar Resumo do Dia (WhatsApp)</button>
+    <button class="btn btn-dark" style="flex:1; min-width:190px;" onclick="gerarRelatorioPDF()">Gerar Relatório / PDF (2 folhas)</button>
     <button class="btn" onclick="abrirNovaEquipe()">+ Nova Equipe / Encarregado</button>
   </div>
 
@@ -202,7 +272,7 @@
       <label>Avanço do dia</label>
       <textarea id="mAvanco" placeholder="Descreva o que a equipe executou hoje..."></textarea>
 
-      <label>Observações (Obrigatório)</label>
+      <label>Observações (Opcional)</label>
       <textarea id="mObs" placeholder="Observações gerais da equipe, justificativas, interferências..."></textarea>
 
       <label>Materiais Faltantes / Necessários (Nome livre)</label>
@@ -241,6 +311,9 @@
   </div>
 </div>
 
+<!-- RELATÓRIO DE IMPRESSÃO / PDF (2 FOLHAS) -->
+<div id="relatorioPrint"></div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -263,16 +336,74 @@ const EQUIPES_PADRAO = [
   { id: 'balangao', nome: 'Balangão', frente: 'Eletrocentro', eletricistas: ['Eletricista 1', 'Eletricista 2'] }
 ];
 
+let chaveAcesso = localStorage.getItem('pcm_chave') || '';
 let equipes = JSON.parse(localStorage.getItem('pcm_equipes')) || EQUIPES_PADRAO;
 let fila = JSON.parse(localStorage.getItem('pcm_fila')) || [];
 let registros = JSON.parse(localStorage.getItem('pcm_registros')) || {};
 let eqAtualId = null;
 let tempChamada = [];
 let tempMateriais = [];
+let carregandoRemoto = false;
+let reenviandoFila = false;
 
 const dataInput = document.getElementById('dataAtiva');
 dataInput.value = new Date().toISOString().split('T')[0];
-dataInput.addEventListener('change', renderTudo);
+
+function atualizarTelaBloqueio() {
+  document.getElementById('lockScreen').style.display = chaveAcesso ? 'none' : 'flex';
+}
+
+function desbloquearApp() {
+  const val = document.getElementById('chaveInput').value.trim();
+  if (!val) {
+    toast('Digite a Chave de Acesso.');
+    return;
+  }
+  chaveAcesso = val;
+  localStorage.setItem('pcm_chave', chaveAcesso);
+  document.getElementById('chaveInput').value = '';
+  atualizarTelaBloqueio();
+  renderTudo();
+  carregarDadosRemotos(dataInput.value);
+  if (navigator.onLine && fila.length > 0) reenviarFila();
+}
+
+function bloquearApp() {
+  chaveAcesso = '';
+  localStorage.removeItem('pcm_chave');
+  atualizarTelaBloqueio();
+}
+
+function normalizarDataFront(valor) {
+  if (!valor) return '';
+  const s = String(valor).trim();
+  if (/^\d{4}-\d{2}-\d{2}/.test(s)) return s.slice(0, 10);
+  const br = s.match(/^(\d{2})\/(\d{2})\/(\d{4})/);
+  if (br) return `${br[3]}-${br[2]}-${br[1]}`;
+  const d = new Date(s);
+  return Number.isNaN(d.getTime()) ? s.slice(0, 10) : d.toISOString().slice(0, 10);
+}
+
+function formatarDataBR(iso) {
+  const norm = normalizarDataFront(iso);
+  const p = norm.split('-');
+  return p.length === 3 ? `${p[2]}/${p[1]}/${p[0]}` : norm;
+}
+
+function normalizarNome(valor) {
+  return String(valor || '').trim().toLowerCase();
+}
+
+function slugId(nome) {
+  const base = normalizarNome(nome).replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+  return base || ('eq_' + Date.now());
+}
+
+function filtrarPorData(lista, dataAlvo) {
+  const alvo = normalizarDataFront(dataAlvo);
+  if (!Array.isArray(lista) || !alvo) return [];
+  return lista.filter(item => normalizarDataFront(item && item.Data) === alvo);
+}
 
 function salvarLocal() {
   localStorage.setItem('pcm_equipes', JSON.stringify(equipes));
@@ -284,11 +415,147 @@ function toast(msg) {
   const t = document.getElementById('toast');
   t.textContent = msg;
   t.style.display = 'block';
-  setTimeout(() => t.style.display = 'none', 2600);
+  clearTimeout(window.__toastTimer);
+  window.__toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2800);
 }
 
-function chaveDia(id) {
-  return dataInput.value + '__' + id;
+function chaveDia(id, dataRef = dataInput.value) {
+  return normalizarDataFront(dataRef) + '__' + id;
+}
+
+function temPendenteNaFila(chave) {
+  return fila.some(item => item.key === chave);
+}
+
+function adicionarNaFila(key, payload) {
+  // Garante 1 único envio por chave na fila (sem acumular duplicatas)
+  fila = fila.filter(item => item.key !== key);
+  fila.push({ key, payload });
+}
+
+function garantirEquipe(nome, frente) {
+  const nomeLimpo = String(nome || '').trim();
+  if (!nomeLimpo) return null;
+  const alvo = normalizarNome(nomeLimpo);
+  let eq = equipes.find(e => normalizarNome(e.nome) === alvo);
+  if (!eq) {
+    eq = {
+      id: slugId(nomeLimpo),
+      nome: nomeLimpo,
+      frente: String(frente || 'Nova Frente').trim() || 'Nova Frente',
+      eletricistas: ['Eletricista 1']
+    };
+    equipes.push(eq);
+  }
+  return eq;
+}
+
+function aplicarDadosRemotos(dataAlvo, dados) {
+  const supLista = filtrarPorData(dados.supervisor, dataAlvo);
+  const avancoLista = filtrarPorData(dados.avancoDiario, dataAlvo)
+    .filter(r => String(r.Encarregado || '').trim() !== '');
+  const chamadaLista = filtrarPorData(dados.chamada, dataAlvo)
+    .filter(r => String(r.Encarregado || '').trim() !== '');
+  const materiaisLista = filtrarPorData(dados.materiais, dataAlvo)
+    .filter(r => String(r.Encarregado || '').trim() !== '');
+
+  const chaveSup = chaveDia('supervisor', dataAlvo);
+  if (!temPendenteNaFila(chaveSup)) {
+    if (supLista.length > 0) {
+      const ultimoSup = supLista[supLista.length - 1];
+      registros[chaveSup] = {
+        tipo: 'supervisor',
+        data: dataAlvo,
+        supervisor: ultimoSup.Supervisor || 'Valmir',
+        alinhamento: ultimoSup.Alinhamento_Diretrizes || '',
+        pendencias: ultimoSup.Pendencias_Interferencias || '',
+        sync: 'ok'
+      };
+    } else if (registros[chaveSup]?.sync === 'ok') {
+      delete registros[chaveSup];
+    }
+  }
+
+  const nomesEncarregados = new Set();
+  equipes.forEach(e => nomesEncarregados.add(normalizarNome(e.nome)));
+  avancoLista.forEach(r => nomesEncarregados.add(normalizarNome(r.Encarregado)));
+  chamadaLista.forEach(r => nomesEncarregados.add(normalizarNome(r.Encarregado)));
+  materiaisLista.forEach(r => nomesEncarregados.add(normalizarNome(r.Encarregado)));
+
+  nomesEncarregados.forEach(nomeNorm => {
+    if (!nomeNorm) return;
+    const av = avancoLista.filter(r => normalizarNome(r.Encarregado) === nomeNorm);
+    const ch = chamadaLista.filter(r => normalizarNome(r.Encarregado) === nomeNorm);
+    const mt = materiaisLista.filter(r => normalizarNome(r.Encarregado) === nomeNorm);
+
+    const ultimoAv = av.length > 0 ? av[av.length - 1] : null;
+    const nomeExibicao = ultimoAv?.Encarregado || ch[0]?.Encarregado || mt[0]?.Encarregado || nomeNorm;
+    const frenteExibicao = ultimoAv?.Frente_Local || ch[0]?.Frente_Local || mt[0]?.Frente_Local || 'Nova Frente';
+
+    const eq = garantirEquipe(nomeExibicao, frenteExibicao);
+    if (!eq) return;
+
+    const chaveEq = chaveDia(eq.id, dataAlvo);
+    if (temPendenteNaFila(chaveEq)) return;
+
+    if (ultimoAv || ch.length > 0 || mt.length > 0) {
+      const chamadaMapeada = ch.map(item => ({
+        nome: item.Eletricista || 'Eletricista',
+        status: item.Status || 'Presente'
+      }));
+      const materiaisMapeados = mt.map(item => ({
+        item: item.Material || '',
+        urgencia: item.Urgencia || 'Programado'
+      })).filter(item => item.item !== '');
+
+      if (chamadaMapeada.length > 0) {
+        eq.eletricistas = chamadaMapeada.map(c => c.nome);
+      }
+
+      registros[chaveEq] = {
+        tipo: 'equipe',
+        data: dataAlvo,
+        encarregado: eq.nome,
+        frente: frenteExibicao,
+        chamada: chamadaMapeada.length > 0
+          ? chamadaMapeada
+          : eq.eletricistas.map(nome => ({ nome, status: 'Presente' })),
+        avanco: ultimoAv?.Avanco_Dia || '',
+        observacoes: ultimoAv?.Observacoes || '',
+        materiais: materiaisMapeados,
+        sync: 'ok'
+      };
+    } else if (registros[chaveEq]?.sync === 'ok') {
+      delete registros[chaveEq];
+    }
+  });
+
+  salvarLocal();
+}
+
+async function carregarDadosRemotos(dataRef = dataInput.value) {
+  const dataAlvo = normalizarDataFront(dataRef);
+  if (!dataAlvo || !chaveAcesso || !navigator.onLine) return;
+
+  carregandoRemoto = true;
+  try {
+    const url = `${SCRIPT_URL}?data=${encodeURIComponent(dataAlvo)}&chave=${encodeURIComponent(chaveAcesso)}`;
+    const resp = await fetch(url, { cache: 'no-store' });
+    const dados = await resp.json();
+    if (dados && dados.erro === 'CHAVE_INVALIDA') {
+      toast('Chave de Acesso inválida. Faça login novamente.');
+      bloquearApp();
+      return;
+    }
+    if (dados && dados.ok) {
+      aplicarDadosRemotos(dataAlvo, dados);
+      renderTudo();
+    }
+  } catch (err) {
+    console.warn('Falha ao sincronizar com a planilha:', err);
+  } finally {
+    carregandoRemoto = false;
+  }
 }
 
 function renderTudo() {
@@ -312,7 +579,7 @@ function renderSupervisor() {
   document.getElementById('supAlinhamento').value = reg?.alinhamento || '';
   document.getElementById('supPendencias').value = reg?.pendencias || '';
   const b = document.getElementById('supBadge');
-  if (!reg) { b.textContent = 'Pendente'; b.className = 'badge b-pend'; }
+  if (!reg) { b.textContent = carregandoRemoto ? 'Sincronizando...' : 'Pendente'; b.className = 'badge b-pend'; }
   else if (reg.sync === 'ok') { b.textContent = 'Salvo'; b.className = 'badge b-ok'; }
   else { b.textContent = 'Offline'; b.className = 'badge b-off'; }
 }
@@ -326,7 +593,7 @@ function renderEquipes() {
     const total = reg ? reg.chamada.length : eq.eletricistas.length;
     const mats = reg ? reg.materiais.length : 0;
 
-    let badge = '<span class="badge b-pend">Pendente</span>';
+    let badge = `<span class="badge b-pend">${carregandoRemoto ? 'Sincronizando...' : 'Pendente'}</span>`;
     if (reg && reg.sync === 'ok') badge = '<span class="badge b-ok">Salvo</span>';
     else if (reg && reg.sync !== 'ok') badge = '<span class="badge b-off">Offline</span>';
 
@@ -429,13 +696,13 @@ function addMaterial() {
 }
 
 async function enviarServidor(payload) {
-  if (!SCRIPT_URL || SCRIPT_URL.includes('COLE_AQUI')) return false;
+  if (!navigator.onLine || !chaveAcesso) return false;
   try {
-    const resp = await fetch(SCRIPT_URL, {
+    await fetch(SCRIPT_URL, {
       method: 'POST',
       mode: 'no-cors',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(payload)
+      body: JSON.stringify({ ...payload, chave: chaveAcesso })
     });
     return true;
   } catch (e) {
@@ -445,12 +712,6 @@ async function enviarServidor(payload) {
 
 async function salvarEquipe() {
   const obs = document.getElementById('mObs').value.trim();
-  if (!obs) {
-    toast('Preencha o campo Observações (obrigatório).');
-    document.getElementById('mObs').focus();
-    return;
-  }
-
   const eq = equipes.find(e => e.id === eqAtualId);
   eq.nome = document.getElementById('mEncarregado').value.trim() || eq.nome;
   eq.frente = document.getElementById('mFrente').value.trim() || eq.frente;
@@ -467,12 +728,14 @@ async function salvarEquipe() {
     materiais: tempMateriais
   };
 
+  const chave = chaveDia(eq.id, payload.data);
   const ok = await enviarServidor(payload);
-  registros[chaveDia(eq.id)] = { ...payload, sync: ok ? 'ok' : 'pendente' };
+  registros[chave] = { ...payload, sync: ok ? 'ok' : 'pendente' };
   if (!ok) {
-    fila.push({ key: chaveDia(eq.id), payload });
-    toast('Salvo localmente (pendente de sinal). Use "Copiar Texto" por garantia.');
+    adicionarNaFila(chave, payload);
+    toast('Salvo offline (será enviado quando o sinal voltar).');
   } else {
+    fila = fila.filter(item => item.key !== chave);
     toast('Equipe salva na planilha!');
   }
 
@@ -490,12 +753,14 @@ async function salvarSupervisor() {
     pendencias: document.getElementById('supPendencias').value.trim()
   };
 
+  const chave = chaveDia('supervisor', payload.data);
   const ok = await enviarServidor(payload);
-  registros[chaveDia('supervisor')] = { ...payload, sync: ok ? 'ok' : 'pendente' };
+  registros[chave] = { ...payload, sync: ok ? 'ok' : 'pendente' };
   if (!ok) {
-    fila.push({ key: chaveDia('supervisor'), payload });
-    toast('Supervisor salvo localmente (pendente de sinal).');
+    adicionarNaFila(chave, payload);
+    toast('Supervisor salvo offline (aguardando sinal).');
   } else {
+    fila = fila.filter(item => item.key !== chave);
     toast('Supervisor salvo na planilha!');
   }
 
@@ -504,19 +769,25 @@ async function salvarSupervisor() {
 }
 
 async function reenviarFila() {
-  const novaFila = [];
-  for (const item of fila) {
-    const ok = await enviarServidor(item.payload);
-    if (ok) {
-      if (registros[item.key]) registros[item.key].sync = 'ok';
-    } else {
-      novaFila.push(item);
+  if (reenviandoFila || fila.length === 0 || !navigator.onLine || !chaveAcesso) return;
+  reenviandoFila = true;
+  try {
+    const novaFila = [];
+    for (const item of fila) {
+      const ok = await enviarServidor(item.payload);
+      if (ok) {
+        if (registros[item.key]) registros[item.key].sync = 'ok';
+      } else {
+        novaFila.push(item);
+      }
     }
+    fila = novaFila;
+    salvarLocal();
+    renderTudo();
+    toast(fila.length === 0 ? 'Fila reenviada com sucesso!' : `${fila.length} item(ns) ainda sem sinal.`);
+  } finally {
+    reenviandoFila = false;
   }
-  fila = novaFila;
-  salvarLocal();
-  renderTudo();
-  toast(fila.length === 0 ? 'Fila reenviada!' : `${fila.length} item(ns) ainda sem sinal.`);
 }
 
 function abrirNovaEquipe() {
@@ -538,28 +809,38 @@ function criarEquipe() {
 }
 
 function copiarTexto(txt) {
-  navigator.clipboard.writeText(txt).then(() => toast('Texto copiado!'));
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(txt).then(() => toast('Texto copiado!'));
+  } else {
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    document.body.appendChild(ta);
+    ta.select();
+    document.execCommand('copy');
+    document.body.removeChild(ta);
+    toast('Texto copiado!');
+  }
 }
 
 function copiarTextoEquipeAtual() {
   const nome = document.getElementById('mEncarregado').value;
   const frente = document.getElementById('mFrente').value;
   const avanco = document.getElementById('mAvanco').value;
-  const obs = document.getElementById('mObs').value;
+  const obs = document.getElementById('mObs').value.trim() || 'Sem observações';
   const aus = tempChamada.filter(p => p.status !== 'Presente').map(p => `- ${p.nome}: ${p.status}`).join('\n') || 'Nenhum';
   const mats = tempMateriais.map(m => `- [${m.urgencia}] ${m.item}`).join('\n') || 'Nenhum';
-  const txt = `*PCM - ${dataInput.value}*\n*Encarregado:* ${nome} (${frente})\n*Ausências:*\n${aus}\n*Avanço:* ${avanco || '-'}\n*Observações:* ${obs || '-'}\n*Materiais:*\n${mats}`;
+  const txt = `*PCM - ${formatarDataBR(dataInput.value)}*\n*Encarregado:* ${nome} (${frente})\n*Ausências:*\n${aus}\n*Avanço:* ${avanco || '-'}\n*Observações:* ${obs}\n*Materiais:*\n${mats}`;
   copiarTexto(txt);
 }
 
 function copiarTextoSupervisor() {
   const a = document.getElementById('supAlinhamento').value || '-';
   const p = document.getElementById('supPendencias').value || '-';
-  copiarTexto(`*PCM - ${dataInput.value}*\n*Supervisor: Valmir*\n*Diretrizes:* ${a}\n*Interferências:* ${p}`);
+  copiarTexto(`*PCM - ${formatarDataBR(dataInput.value)}*\n*Supervisor: Valmir*\n*Diretrizes:* ${a}\n*Interferências:* ${p}`);
 }
 
 function copiarResumoGeral() {
-  let out = `*PCM - RESUMO DIÁRIO ELÉTRICA (${dataInput.value})*\n\n`;
+  let out = `*PCM - RESUMO DIÁRIO ELÉTRICA (${formatarDataBR(dataInput.value)})*\n\n`;
   const sup = registros[chaveDia('supervisor')];
   out += `*Supervisor: Valmir*\nDiretrizes: ${sup?.alinhamento || '-'}\nInterferências: ${sup?.pendencias || '-'}\n\n`;
 
@@ -570,12 +851,193 @@ function copiarResumoGeral() {
     const aus = r.chamada.filter(c => c.status !== 'Presente').map(c => `${c.nome} (${c.status})`).join(', ') || 'Sem faltas';
     const mats = r.materiais.map(m => `[${m.urgencia}] ${m.item}`).join('; ') || 'Nenhum';
     out += `*${r.encarregado}* (${r.frente}) — Efetivo: ${pres}/${r.chamada.length}\n`;
-    out += `Ausências: ${aus}\nAvanço: ${r.avanco || '-'}\nObs.: ${r.observacoes || '-'}\nMateriais: ${mats}\n\n`;
+    out += `Ausências: ${aus}\nAvanço: ${r.avanco || '-'}\nObs.: ${r.observacoes || 'Sem observações'}\nMateriais: ${mats}\n\n`;
   });
   copiarTexto(out);
 }
 
-renderTudo();
+function esc(txt) {
+  return String(txt || '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+}
+
+function gerarRelatorioPDF() {
+  const dataBR = formatarDataBR(dataInput.value);
+  const sup = registros[chaveDia('supervisor')];
+
+  let eqLancadas = 0;
+  let totalPres = 0;
+  let totalEfet = 0;
+  let totalMats = 0;
+  let totalCrit = 0;
+
+  const linhasResumo = [];
+  const blocosDetalhe = [];
+
+  equipes.forEach(eq => {
+    const r = registros[chaveDia(eq.id)];
+    if (r) {
+      eqLancadas++;
+      const pres = r.chamada.filter(c => c.status === 'Presente').length;
+      const tot = r.chamada.length;
+      const aus = r.chamada.filter(c => c.status !== 'Presente');
+      const crit = r.materiais.filter(m => m.urgencia === 'Crítico').length;
+
+      totalPres += pres;
+      totalEfet += tot;
+      totalMats += r.materiais.length;
+      totalCrit += crit;
+
+      linhasResumo.push(`
+        <tr>
+          <td><strong>${esc(r.encarregado)}</strong></td>
+          <td>${esc(r.frente)}</td>
+          <td>${pres}/${tot}</td>
+          <td>${r.materiais.length} (${crit} crít.)</td>
+          <td>Salvo</td>
+        </tr>
+      `);
+
+      const ausHtml = aus.length > 0
+        ? aus.map(a => `${esc(a.nome)} (${esc(a.status)})`).join(', ')
+        : 'Sem ausências';
+
+      const matsHtml = r.materiais.length > 0
+        ? r.materiais.map(m => `• [${esc(m.urgencia)}] ${esc(m.item)}`).join('<br>')
+        : 'Nenhum material solicitado';
+
+      blocosDetalhe.push(`
+        <div class="eq-detail">
+          <div class="eq-detail-head">
+            <span>${esc(r.encarregado)} — ${esc(r.frente)}</span>
+            <span>Efetivo: ${pres}/${tot}</span>
+          </div>
+          <div><strong>Ausências:</strong> ${ausHtml}</div>
+          <div style="margin-top:4px;"><strong>Avanço do dia:</strong> ${esc(r.avanco || '-')}</div>
+          <div style="margin-top:4px;"><strong>Observações:</strong> ${esc(r.observacoes || 'Sem observações')}</div>
+          <div style="margin-top:4px;"><strong>Materiais:</strong><br>${matsHtml}</div>
+        </div>
+      `);
+    } else {
+      linhasResumo.push(`
+        <tr>
+          <td><strong>${esc(eq.nome)}</strong></td>
+          <td>${esc(eq.frente)}</td>
+          <td>-</td>
+          <td>-</td>
+          <td>Pendente</td>
+        </tr>
+      `);
+      blocosDetalhe.push(`
+        <div class="eq-detail">
+          <div class="eq-detail-head">
+            <span>${esc(eq.nome)} — ${esc(eq.frente)}</span>
+            <span>Pendente</span>
+          </div>
+          <div>Sem lançamento registrado para esta data.</div>
+        </div>
+      `);
+    }
+  });
+
+  const html = `
+    <div class="print-page">
+      <div class="print-header">
+        <div>
+          <div class="print-title">Relatório Diário PCM — Elétrica</div>
+          <div class="print-sub">Folha 1/2 — Resumo Executivo (Dashboard)</div>
+        </div>
+        <div style="text-align:right;">
+          <strong>Data:</strong> ${dataBR}<br>
+          <strong>Supervisor:</strong> ${esc(sup?.supervisor || 'Valmir')}
+        </div>
+      </div>
+
+      <div class="kpi-grid">
+        <div class="kpi-box">
+          <div class="kpi-label">Equipes Lançadas</div>
+          <div class="kpi-val">${eqLancadas}/${equipes.length}</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Efetivo Presente</div>
+          <div class="kpi-val">${totalPres}/${totalEfet}</div>
+        </div>
+        <div class="kpi-box">
+          <div class="kpi-label">Total Materiais</div>
+          <div class="kpi-val">${totalMats}</div>
+        </div>
+        <div class="kpi-box warn">
+          <div class="kpi-label">Materiais Críticos</div>
+          <div class="kpi-val">${totalCrit}</div>
+        </div>
+      </div>
+
+      <div class="print-box">
+        <h3>Alinhamento do Supervisor (Valmir)</h3>
+        <div><strong>Diretrizes / Prioridades:</strong> ${esc(sup?.alinhamento || '-')}</div>
+        <div style="margin-top:6px;"><strong>Interferências / Pendências Gerais:</strong> ${esc(sup?.pendencias || '-')}</div>
+      </div>
+
+      <div class="print-box">
+        <h3>Status Consolidado das Equipes</h3>
+        <table class="print-table">
+          <thead>
+            <tr>
+              <th>Encarregado</th>
+              <th>Frente / Local</th>
+              <th>Efetivo</th>
+              <th>Materiais</th>
+              <th>Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${linhasResumo.join('')}
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div class="print-page">
+      <div class="print-header">
+        <div>
+          <div class="print-title">Detalhamento por Equipe</div>
+          <div class="print-sub">Folha 2/2 — Avanço, Chamada e Materiais</div>
+        </div>
+        <div style="text-align:right;">
+          <strong>Data:</strong> ${dataBR}
+        </div>
+      </div>
+      ${blocosDetalhe.join('')}
+    </div>
+  `;
+
+  document.getElementById('relatorioPrint').innerHTML = html;
+  window.print();
+}
+
+dataInput.addEventListener('change', () => {
+  renderTudo();
+  carregarDadosRemotos(dataInput.value);
+});
+
+window.addEventListener('online', () => {
+  if (chaveAcesso && fila.length > 0) reenviarFila();
+  if (chaveAcesso) carregarDadosRemotos(dataInput.value);
+});
+
+window.addEventListener('DOMContentLoaded', () => {
+  atualizarTelaBloqueio();
+  renderTudo();
+  if (chaveAcesso) {
+    carregarDadosRemotos(dataInput.value);
+    if (navigator.onLine && fila.length > 0) reenviarFila();
+  }
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  }
+});
 </script>
 </body>
 </html>
