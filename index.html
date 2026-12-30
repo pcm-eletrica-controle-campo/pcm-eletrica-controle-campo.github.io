@@ -705,7 +705,26 @@ function renderSupervisor() {
 function renderEquipes() {
   const el = document.getElementById('listaEquipes');
   el.innerHTML = '';
-  const visiveis = equipes.filter(eq => !equipeEstaExcluida(eq.id, eq.nome));
+  const norm = s => String(s || '')
+  .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+  .toLowerCase().replace(/\s+/g, ' ').trim();
+
+const temValmirNoOldair = equipes.some(e =>
+  norm(e.frente) === 'cx-4122/sep.magnetica' &&
+  norm(e.nome).includes('oldair') && norm(e.nome).includes('valmir')
+);
+
+const visiveis = equipes.filter(eq => {
+  if (equipeEstaExcluida(eq.id, eq.nome)) return false;
+  if (
+    temValmirNoOldair &&
+    norm(eq.frente) === 'cx-4122/sep.magnetica' &&
+    norm(eq.nome) === 'oldair'
+  ) {
+    return false;
+  }
+  return true;
+});
 
   visiveis.forEach(eq => {
     const reg = registros[chaveDia(eq.id)];
