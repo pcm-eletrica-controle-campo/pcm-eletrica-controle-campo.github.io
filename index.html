@@ -88,6 +88,7 @@
   }
   .btn-primary { background: var(--brand); border-color: var(--brand-dark); color: #111; }
   .btn-dark { background: var(--text); border-color: var(--text); color: #FFF; }
+  .btn-danger { border-color: var(--crit); color: var(--crit); background: #FFF; }
   .btn-sm { padding: 5px 9px; font-size: 12px; }
   .btn-block { width: 100%; }
   .actions-bar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
@@ -316,6 +317,9 @@
         <button class="btn btn-primary" style="flex:2;" onclick="salvarEquipe()">Salvar Equipe</button>
         <button class="btn" style="flex:1;" onclick="copiarTextoEquipeAtual()">Copiar Texto</button>
       </div>
+      <div style="margin-top:12px; padding-top:10px; border-top:1px solid var(--border); display:flex; justify-content:flex-end;">
+        <button class="btn btn-danger btn-sm" onclick="excluirEquipeAtual()">Excluir equipe</button>
+      </div>
     </div>
   </div>
 </div>
@@ -366,6 +370,7 @@ const EQUIPES_PADRAO = [
 let chaveAcesso = localStorage.getItem('pcm_chave') || '';
 let supervisorNome = localStorage.getItem(SUPERVISOR_STORAGE_KEY) || 'Valmir';
 let equipes = JSON.parse(localStorage.getItem('pcm_equipes')) || EQUIPES_PADRAO;
+let equipesExcluidas = JSON.parse(localStorage.getItem('pcm_equipes_excluidas')) || [];
 let fila = JSON.parse(localStorage.getItem('pcm_fila')) || [];
 let registros = JSON.parse(localStorage.getItem('pcm_registros')) || {};
 let eqAtualId = null;
@@ -441,6 +446,31 @@ function slugId(nome) {
   return base || ('eq_' + Date.now());
 }
 
+function equipeEstaExcluida(id, nome) {
+  const idNorm = String(id || '').trim().toLowerCase();
+  const nomeNorm = normalizarNome(nome);
+  return equipesExcluidas.some(x =>
+    (idNorm && String(x.id || '').trim().toLowerCase() === idNorm) ||
+    (nomeNorm && normalizarNome(x.nome) === nomeNorm)
+  );
+}
+
+function marcarExcluidaLocal(id, nome) {
+  const nomeNorm = normalizarNome(nome);
+  if (!equipeEstaExcluida(id, nomeNorm)) {
+    equipesExcluidas.push({ id: id || '', nome: nomeNorm });
+  }
+}
+
+function desmarcarExcluidaLocal(id, nome) {
+  const idNorm = String(id || '').trim().toLowerCase();
+  const nomeNorm = normalizarNome(nome);
+  equipesExcluidas = equipesExcluidas.filter(x =>
+    !(idNorm && String(x.id || '').trim().toLowerCase() === idNorm) &&
+    !(nomeNorm && normalizarNome(x.nome) === nomeNorm)
+  );
+}
+
 function filtrarPorData(lista, dataAlvo) {
   const alvo = normalizarDataFront(dataAlvo);
   if (!Array.isArray(lista) || !alvo) return [];
@@ -449,6 +479,7 @@ function filtrarPorData(lista, dataAlvo) {
 
 function salvarLocal() {
   localStorage.setItem('pcm_equipes', JSON.stringify(equipes));
+  localStorage.setItem('pcm_equipes_excluidas', JSON.stringify(equipesExcluidas));
   localStorage.setItem('pcm_fila', JSON.stringify(fila));
   localStorage.setItem('pcm_registros', JSON.stringify(registros));
   localStorage.setItem(SUPERVISOR_STORAGE_KEY, supervisorNome);
@@ -475,17 +506,23 @@ function adicionarNaFila(key, payload) {
   fila.push({ key, payload });
 }
 
-function garantirEquipe(nome, frente) {
+function garantirEquipe(nome, frente, idOpcional = null, eletricistasOpcional = null) {
   const nomeLimpo = String(nome || '').trim();
   if (!nomeLimpo) return null;
+  if (equipeEstaExcluida(idOpcional, nomeLimpo)) return null;
+
   const alvo = normalizarNome(nomeLimpo);
-  let eq = equipes.find(e => normalizarNome(e.nome) === alvo);
+  let eq = equipes.find(e =>
+    (idOpcional && e.id === idOpcional) || normalizarNome(e.nome) === alvo
+  );
   if (!eq) {
     eq = {
-      id: slugId(nomeLimpo),
+      id: idOpcional || slugId(nomeLimpo),
       nome: nomeLimpo,
       frente: String(frente || 'Nova Frente').trim() || 'Nova Frente',
-      eletricistas: ['Eletricista 1']
+      eletricistas: Array.isArray(eletricistasOpcional) && eletricistasOpcional.length
+        ? eletricistasOpcional
+        : ['Eletricista 1']
     };
     equipes.push(eq);
   }
@@ -493,6 +530,36 @@ function garantirEquipe(nome, frente) {
 }
 
 function aplicarDadosRemotos(dataAlvo, dados) {
+  // 1. Sincroniza cadastro de equipes vindo da aba `Equipes`
+  if (Array.isArray(dados.equipes) && dados.equipes.length > 0) {
+    dados.equipes.forEach(eqRem => {
+      const idRem = String(eqRem.id || '').trim() || slugId(eqRem.encarregado);
+      const nomeRem = String(eqRem.encarregado || '').trim();
+      if (!nomeRem) return;
+
+      if (temPendenteNaFila('eq_exc__' + idRem) || temPendenteNaFila('eq_cad__' + idRem)) {
+        return;
+      }
+
+      if (eqRem.ativo === false) {
+        marcarExcluidaLocal(idRem, nomeRem);
+        equipes = equipes.filter(e =>
+          e.id !== idRem && normalizarNome(e.nome) !== normalizarNome(nomeRem)
+        );
+      } else {
+        desmarcarExcluidaLocal(idRem, nomeRem);
+        const eq = garantirEquipe(nomeRem, eqRem.frente, idRem, eqRem.eletricistas);
+        if (eq) {
+          eq.nome = nomeRem;
+          if (eqRem.frente) eq.frente = eqRem.frente;
+          if (Array.isArray(eqRem.eletricistas) && eqRem.eletricistas.length) {
+            eq.eletricistas = eqRem.eletricistas;
+          }
+        }
+      }
+    });
+  }
+
   const supLista = filtrarPorData(dados.supervisor, dataAlvo);
   const avancoLista = filtrarPorData(dados.avancoDiario, dataAlvo)
     .filter(r => String(r.Encarregado || '').trim() !== '');
@@ -530,7 +597,7 @@ function aplicarDadosRemotos(dataAlvo, dados) {
   materiaisLista.forEach(r => nomesEncarregados.add(normalizarNome(r.Encarregado)));
 
   nomesEncarregados.forEach(nomeNorm => {
-    if (!nomeNorm) return;
+    if (!nomeNorm || equipeEstaExcluida(null, nomeNorm)) return;
     const av = avancoLista.filter(r => normalizarNome(r.Encarregado) === nomeNorm);
     const ch = chamadaLista.filter(r => normalizarNome(r.Encarregado) === nomeNorm);
     const mt = materiaisLista.filter(r => normalizarNome(r.Encarregado) === nomeNorm);
@@ -795,6 +862,33 @@ async function salvarEquipe() {
   fecharModal('modalEquipe');
 }
 
+async function excluirEquipeAtual() {
+  const eq = equipes.find(e => e.id === eqAtualId);
+  if (!eq) return;
+  if (!confirm(`Tem certeza que deseja excluir a equipe "${eq.nome}"?`)) return;
+
+  marcarExcluidaLocal(eq.id, eq.nome);
+  equipes = equipes.filter(e => e.id !== eq.id);
+  fila = fila.filter(item =>
+    !item.key.endsWith('__' + eq.id) &&
+    item.key !== 'eq_cad__' + eq.id
+  );
+
+  const payloadExc = {
+    tipo: 'equipe_excluir',
+    data: dataInput.value,
+    id: eq.id,
+    encarregado: eq.nome
+  };
+  const ok = await enviarServidor(payloadExc);
+  if (!ok) adicionarNaFila('eq_exc__' + eq.id, payloadExc);
+
+  salvarLocal();
+  fecharModal('modalEquipe');
+  renderTudo();
+  toast(ok ? 'Equipe excluída e sincronizada!' : 'Equipe removida (exclusão na fila offline).');
+}
+
 async function salvarSupervisor() {
   salvarNomeSupervisor();
   const supAtual = getSupervisorNome();
@@ -852,9 +946,27 @@ function criarEquipe() {
   const frente = document.getElementById('novaEqFrente').value.trim() || 'Nova Frente';
   if (!nome) return;
   const id = 'eq_' + Date.now();
+  desmarcarExcluidaLocal(id, nome);
   equipes.push({ id, nome, frente, eletricistas: ['Eletricista 1'] });
   salvarLocal();
   renderTudo();
+
+  const payloadCad = {
+    tipo: 'equipe_cadastro',
+    data: dataInput.value,
+    id,
+    encarregado: nome,
+    frente,
+    eletricistas: ['Eletricista 1']
+  };
+  enviarServidor(payloadCad).then(ok => {
+    if (!ok) {
+      adicionarNaFila('eq_cad__' + id, payloadCad);
+      salvarLocal();
+      renderFila();
+    }
+  });
+
   document.getElementById('novaEqNome').value = '';
   document.getElementById('novaEqFrente').value = '';
   fecharModal('modalNova');
