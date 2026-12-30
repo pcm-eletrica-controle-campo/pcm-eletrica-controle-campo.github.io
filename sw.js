@@ -1,4 +1,4 @@
-const CACHE_NAME = 'pcm-eletrica-v01';
+const CACHE_NAME = 'pcm-eletrica-v2';
 const ASSETS = [
   './',
   './index.html',
