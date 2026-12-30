@@ -705,7 +705,9 @@ function renderSupervisor() {
 function renderEquipes() {
   const el = document.getElementById('listaEquipes');
   el.innerHTML = '';
-  equipes.forEach(eq => {
+  const visiveis = equipes.filter(eq => !equipeEstaExcluida(eq.id, eq.nome));
+
+  visiveis.forEach(eq => {
     const reg = registros[chaveDia(eq.id)];
     const presentes = reg ? reg.chamada.filter(c => c.status === 'Presente').length : eq.eletricistas.length;
     const total = reg ? reg.chamada.length : eq.eletricistas.length;
@@ -721,8 +723,8 @@ function renderEquipes() {
     div.innerHTML = `
       <div class="row-between">
         <div>
-          <div class="eq-name">${eq.nome}</div>
-          <span class="eq-frente">${reg?.frente || eq.frente}</span>
+          <div class="eq-name">${esc(eq.nome)}</div>
+          <span class="eq-frente">${esc(reg?.frente || eq.frente)}</span>
         </div>
         ${badge}
       </div>
