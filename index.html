@@ -876,6 +876,14 @@ async function excluirEquipeAtual() {
     item.key !== 'eq_cad__' + eq.id
   );
 
+  // Remove registros locais associados a essa equipe (inclusive do dia atual)
+  const sufixo = '__' + eq.id;
+  Object.keys(registros).forEach(chave => {
+    if (chave.endsWith(sufixo)) {
+      delete registros[chave];
+    }
+  });
+
   const payloadExc = {
     tipo: 'equipe_excluir',
     data: dataInput.value,
@@ -890,7 +898,6 @@ async function excluirEquipeAtual() {
   renderTudo();
   toast(ok ? 'Equipe excluída e sincronizada!' : 'Equipe removida (exclusão na fila offline).');
 }
-
 async function salvarSupervisor() {
   salvarNomeSupervisor();
   const supAtual = getSupervisorNome();
@@ -1280,7 +1287,9 @@ window.addEventListener('DOMContentLoaded', () => {
   habilitarAutoNumeracao('mObs');
   habilitarAutoNumeracao('supAlinhamento');
   habilitarAutoNumeracao('supPendencias');
-
+equipes = equipes.filter(eq => !equipeEstaExcluida(eq.id, eq.nome));
+salvarLocal();
+  
   document.getElementById('supNome').value = supervisorNome || 'Valmir';
   atualizarTelaBloqueio();
   renderTudo();
