@@ -59,6 +59,15 @@
 
   .row-between { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
   .eq-name { font-size: 16px; font-weight: 700; }
+  .sup-inline {
+    display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap;
+    font-size: 16px; font-weight: 700;
+  }
+  .sup-input {
+    width: auto !important; min-width: 130px; max-width: 210px;
+    padding: 4px 8px !important; font-size: 15px !important; font-weight: 700 !important;
+    background: #FFFDF2 !important; border-color: var(--brand-dark) !important;
+  }
   .eq-frente {
     display: inline-block; margin-top: 3px; font-size: 12px; font-weight: 600;
     color: var(--muted); background: #F0F2F5; padding: 2px 8px; border-radius: 99px;
@@ -144,25 +153,38 @@
 
   @media print {
     @page { size: A4 portrait; margin: 12mm; }
-    body { background: #FFF; padding: 0; color: #111; }
+    body { background: #FFF; padding: 0; color: #111; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
     header, .container, .modal-bg, .lock-screen, .toast { display: none !important; }
-    #relatorioPrint { display: block !important; font-size: 11.5px; line-height: 1.4; }
+    #relatorioPrint { display: block !important; font-size: 11.5px; line-height: 1.42; }
+
+    .print-sheet { width: 100%; border-collapse: collapse; }
+    .print-repeat-header { display: table-header-group; }
+    .print-logo-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      border-bottom: 3px solid #F3C407; padding-bottom: 7px; margin-bottom: 12px;
+    }
+    .print-brand { display: flex; align-items: center; gap: 10px; }
+    .print-logo-img {
+      height: 30px; max-width: 130px; object-fit: contain;
+      filter: invert(1) brightness(0.18) contrast(1.2);
+    }
+
     .print-page { page-break-after: always; }
     .print-page:last-child { page-break-after: auto; }
     .print-header {
       display: flex; justify-content: space-between; align-items: flex-end;
-      border-bottom: 3px solid #F3C407; padding-bottom: 8px; margin-bottom: 14px;
+      border-bottom: 1.5px solid #E0E3E8; padding-bottom: 7px; margin-bottom: 12px;
     }
-    .print-title { font-size: 18px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; }
-    .print-sub { font-size: 12px; color: #555; }
-    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 14px; }
+    .print-title { font-size: 17px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.3px; }
+    .print-sub { font-size: 11.5px; color: #555; }
+    .kpi-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin-bottom: 12px; }
     .kpi-box {
       border: 1px solid #DDD; border-top: 3px solid #222; border-radius: 6px;
-      padding: 10px; background: #FAFBFC;
+      padding: 9px 10px; background: #FAFBFC;
     }
     .kpi-box.warn { border-top-color: #C62828; }
     .kpi-label { font-size: 10px; font-weight: 700; text-transform: uppercase; color: #555; }
-    .kpi-val { font-size: 20px; font-weight: 800; margin-top: 2px; }
+    .kpi-val { font-size: 19px; font-weight: 800; margin-top: 2px; }
     .print-box {
       border: 1px solid #DDD; border-radius: 6px; padding: 10px 12px; margin-bottom: 12px;
       background: #FFF;
@@ -176,6 +198,7 @@
       padding: 10px 12px; margin-bottom: 10px; break-inside: avoid;
     }
     .eq-detail-head { display: flex; justify-content: space-between; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+    .pre-text { white-space: pre-line; overflow-wrap: anywhere; }
   }
 </style>
 </head>
@@ -222,7 +245,10 @@
   <div class="card supervisor">
     <div class="row-between">
       <div>
-        <div class="eq-name">Supervisor: Valmir</div>
+        <div class="sup-inline">
+          <span>Supervisor:</span>
+          <input type="text" id="supNome" class="sup-input" value="Valmir" aria-label="Nome do Supervisor" onchange="salvarNomeSupervisor()">
+        </div>
         <span class="eq-frente">Alinhamento Geral (fora da chamada)</span>
       </div>
       <span class="badge b-pend" id="supBadge">Pendente</span>
@@ -270,7 +296,7 @@
       </div>
 
       <label>Avanço do dia</label>
-      <textarea id="mAvanco" placeholder="Descreva o que a equipe executou hoje..."></textarea>
+      <textarea id="mAvanco" placeholder="Ex: 1. Atividade... (Enter gera 2. automaticamente)"></textarea>
 
       <label>Observações (Opcional)</label>
       <textarea id="mObs" placeholder="Observações gerais da equipe, justificativas, interferências..."></textarea>
@@ -318,6 +344,7 @@
 
 <script>
 const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbwtH7jS7kAh1nuMpwU8LRFsChai4zz47ewRciUBYhgpD9mLNJqTt1kOfPXqhXfv2T13Xg/exec';
+const SUPERVISOR_STORAGE_KEY = 'pcm_supervisor_nome';
 
 const STATUS_OPTS = [
   'Presente',
@@ -337,6 +364,7 @@ const EQUIPES_PADRAO = [
 ];
 
 let chaveAcesso = localStorage.getItem('pcm_chave') || '';
+let supervisorNome = localStorage.getItem(SUPERVISOR_STORAGE_KEY) || 'Valmir';
 let equipes = JSON.parse(localStorage.getItem('pcm_equipes')) || EQUIPES_PADRAO;
 let fila = JSON.parse(localStorage.getItem('pcm_fila')) || [];
 let registros = JSON.parse(localStorage.getItem('pcm_registros')) || {};
@@ -348,6 +376,20 @@ let reenviandoFila = false;
 
 const dataInput = document.getElementById('dataAtiva');
 dataInput.value = new Date().toISOString().split('T')[0];
+
+function getSupervisorNome() {
+  const inp = document.getElementById('supNome');
+  const nome = (inp ? inp.value : supervisorNome).trim();
+  return nome || 'Valmir';
+}
+
+function salvarNomeSupervisor() {
+  const inp = document.getElementById('supNome');
+  const nome = (inp.value || '').trim() || 'Valmir';
+  inp.value = nome;
+  supervisorNome = nome;
+  localStorage.setItem(SUPERVISOR_STORAGE_KEY, nome);
+}
 
 function atualizarTelaBloqueio() {
   document.getElementById('lockScreen').style.display = chaveAcesso ? 'none' : 'flex';
@@ -409,6 +451,7 @@ function salvarLocal() {
   localStorage.setItem('pcm_equipes', JSON.stringify(equipes));
   localStorage.setItem('pcm_fila', JSON.stringify(fila));
   localStorage.setItem('pcm_registros', JSON.stringify(registros));
+  localStorage.setItem(SUPERVISOR_STORAGE_KEY, supervisorNome);
 }
 
 function toast(msg) {
@@ -428,7 +471,6 @@ function temPendenteNaFila(chave) {
 }
 
 function adicionarNaFila(key, payload) {
-  // Garante 1 único envio por chave na fila (sem acumular duplicatas)
   fila = fila.filter(item => item.key !== key);
   fila.push({ key, payload });
 }
@@ -463,14 +505,19 @@ function aplicarDadosRemotos(dataAlvo, dados) {
   if (!temPendenteNaFila(chaveSup)) {
     if (supLista.length > 0) {
       const ultimoSup = supLista[supLista.length - 1];
+      const nomeRemoto = String(ultimoSup.Supervisor || '').trim();
       registros[chaveSup] = {
         tipo: 'supervisor',
         data: dataAlvo,
-        supervisor: ultimoSup.Supervisor || 'Valmir',
+        supervisor: nomeRemoto || supervisorNome || 'Valmir',
         alinhamento: ultimoSup.Alinhamento_Diretrizes || '',
         pendencias: ultimoSup.Pendencias_Interferencias || '',
         sync: 'ok'
       };
+      if (nomeRemoto) {
+        supervisorNome = nomeRemoto;
+        localStorage.setItem(SUPERVISOR_STORAGE_KEY, supervisorNome);
+      }
     } else if (registros[chaveSup]?.sync === 'ok') {
       delete registros[chaveSup];
     }
@@ -576,6 +623,10 @@ function renderFila() {
 
 function renderSupervisor() {
   const reg = registros[chaveDia('supervisor')];
+  const supInp = document.getElementById('supNome');
+  if (document.activeElement !== supInp) {
+    supInp.value = reg?.supervisor || supervisorNome || 'Valmir';
+  }
   document.getElementById('supAlinhamento').value = reg?.alinhamento || '';
   document.getElementById('supPendencias').value = reg?.pendencias || '';
   const b = document.getElementById('supBadge');
@@ -745,10 +796,12 @@ async function salvarEquipe() {
 }
 
 async function salvarSupervisor() {
+  salvarNomeSupervisor();
+  const supAtual = getSupervisorNome();
   const payload = {
     tipo: 'supervisor',
     data: dataInput.value,
-    supervisor: 'Valmir',
+    supervisor: supAtual,
     alinhamento: document.getElementById('supAlinhamento').value.trim(),
     pendencias: document.getElementById('supPendencias').value.trim()
   };
@@ -834,15 +887,17 @@ function copiarTextoEquipeAtual() {
 }
 
 function copiarTextoSupervisor() {
+  const supAtual = getSupervisorNome();
   const a = document.getElementById('supAlinhamento').value || '-';
   const p = document.getElementById('supPendencias').value || '-';
-  copiarTexto(`*PCM - ${formatarDataBR(dataInput.value)}*\n*Supervisor: Valmir*\n*Diretrizes:* ${a}\n*Interferências:* ${p}`);
+  copiarTexto(`*PCM - ${formatarDataBR(dataInput.value)}*\n*Supervisor: ${supAtual}*\n*Diretrizes:* ${a}\n*Interferências:* ${p}`);
 }
 
 function copiarResumoGeral() {
   let out = `*PCM - RESUMO DIÁRIO ELÉTRICA (${formatarDataBR(dataInput.value)})*\n\n`;
   const sup = registros[chaveDia('supervisor')];
-  out += `*Supervisor: Valmir*\nDiretrizes: ${sup?.alinhamento || '-'}\nInterferências: ${sup?.pendencias || '-'}\n\n`;
+  const supAtual = sup?.supervisor || getSupervisorNome();
+  out += `*Supervisor: ${supAtual}*\nDiretrizes: ${sup?.alinhamento || '-'}\nInterferências: ${sup?.pendencias || '-'}\n\n`;
 
   equipes.forEach(eq => {
     const r = registros[chaveDia(eq.id)];
@@ -863,9 +918,49 @@ function esc(txt) {
     .replace(/>/g, '&gt;');
 }
 
+function habilitarAutoNumeracao(textareaId) {
+  const el = document.getElementById(textareaId);
+  if (!el) return;
+
+  el.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' || e.shiftKey || e.ctrlKey || e.altKey || e.metaKey) return;
+
+    const val = el.value;
+    const start = el.selectionStart;
+    const end = el.selectionEnd;
+
+    const lineStart = val.lastIndexOf('\n', start - 1) + 1;
+    const currentLine = val.slice(lineStart, start);
+
+    const emptyNumMatch = currentLine.match(/^(\s*)(\d+)([.)\-])\s*$/);
+    if (emptyNumMatch) {
+      e.preventDefault();
+      const nextVal = val.slice(0, lineStart) + val.slice(end);
+      el.value = nextVal;
+      el.setSelectionRange(lineStart, lineStart);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      return;
+    }
+
+    const numMatch = currentLine.match(/^(\s*)(\d+)([.)\-])\s+(.*)$/);
+    if (numMatch) {
+      e.preventDefault();
+      const indent = numMatch[1];
+      const nextNum = parseInt(numMatch[2], 10) + 1;
+      const sep = numMatch[3] === '-' ? '.' : numMatch[3];
+      const insertion = `\n${indent}${nextNum}${sep} `;
+      el.value = val.slice(0, start) + insertion + val.slice(end);
+      const caret = start + insertion.length;
+      el.setSelectionRange(caret, caret);
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  });
+}
+
 function gerarRelatorioPDF() {
   const dataBR = formatarDataBR(dataInput.value);
   const sup = registros[chaveDia('supervisor')];
+  const supNome = sup?.supervisor || getSupervisorNome();
 
   let eqLancadas = 0;
   let totalPres = 0;
@@ -915,8 +1010,8 @@ function gerarRelatorioPDF() {
             <span>Efetivo: ${pres}/${tot}</span>
           </div>
           <div><strong>Ausências:</strong> ${ausHtml}</div>
-          <div style="margin-top:4px;"><strong>Avanço do dia:</strong> ${esc(r.avanco || '-')}</div>
-          <div style="margin-top:4px;"><strong>Observações:</strong> ${esc(r.observacoes || 'Sem observações')}</div>
+          <div style="margin-top:4px;"><strong>Avanço do dia:</strong><div class="pre-text">${esc(r.avanco || '-')}</div></div>
+          <div style="margin-top:4px;"><strong>Observações:</strong><div class="pre-text">${esc(r.observacoes || 'Sem observações')}</div></div>
           <div style="margin-top:4px;"><strong>Materiais:</strong><br>${matsHtml}</div>
         </div>
       `);
@@ -942,74 +1037,113 @@ function gerarRelatorioPDF() {
     }
   });
 
+  const headerRepetido = `
+    <thead class="print-repeat-header">
+      <tr>
+        <td>
+          <div class="print-logo-bar">
+            <div class="print-brand">
+              <img src="PCM_-_Branco-removebg-preview.png" alt="PCM" class="print-logo-img" onerror="this.style.display='none';">
+              <div>
+                <div style="font-size:12px;font-weight:800;letter-spacing:0.3px;">PCM — PLANEJAMENTO ELÉTRICA</div>
+                <div style="font-size:10px;color:#555;">Controle Diário de Campo</div>
+              </div>
+            </div>
+            <div style="font-size:10.5px;color:#333;text-align:right;">
+              <strong>Data:</strong> ${dataBR} · <strong>Sup.:</strong> ${esc(supNome)}
+            </div>
+          </div>
+        </td>
+      </tr>
+    </thead>
+  `;
+
   const html = `
     <div class="print-page">
-      <div class="print-header">
-        <div>
-          <div class="print-title">Relatório Diário PCM — Elétrica</div>
-          <div class="print-sub">Folha 1/2 — Resumo Executivo (Dashboard)</div>
-        </div>
-        <div style="text-align:right;">
-          <strong>Data:</strong> ${dataBR}<br>
-          <strong>Supervisor:</strong> ${esc(sup?.supervisor || 'Valmir')}
-        </div>
-      </div>
+      <table class="print-sheet">
+        ${headerRepetido}
+        <tbody>
+          <tr>
+            <td>
+              <div class="print-header">
+                <div>
+                  <div class="print-title">Relatório Diário PCM — Elétrica</div>
+                  <div class="print-sub">Folha 1/2 — Resumo Executivo (Dashboard)</div>
+                </div>
+                <div style="text-align:right;">
+                  <strong>Data:</strong> ${dataBR}<br>
+                  <strong>Supervisor:</strong> ${esc(supNome)}
+                </div>
+              </div>
 
-      <div class="kpi-grid">
-        <div class="kpi-box">
-          <div class="kpi-label">Equipes Lançadas</div>
-          <div class="kpi-val">${eqLancadas}/${equipes.length}</div>
-        </div>
-        <div class="kpi-box">
-          <div class="kpi-label">Efetivo Presente</div>
-          <div class="kpi-val">${totalPres}/${totalEfet}</div>
-        </div>
-        <div class="kpi-box">
-          <div class="kpi-label">Total Materiais</div>
-          <div class="kpi-val">${totalMats}</div>
-        </div>
-        <div class="kpi-box warn">
-          <div class="kpi-label">Materiais Críticos</div>
-          <div class="kpi-val">${totalCrit}</div>
-        </div>
-      </div>
+              <div class="kpi-grid">
+                <div class="kpi-box">
+                  <div class="kpi-label">Equipes Lançadas</div>
+                  <div class="kpi-val">${eqLancadas}/${equipes.length}</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="kpi-label">Efetivo Presente</div>
+                  <div class="kpi-val">${totalPres}/${totalEfet}</div>
+                </div>
+                <div class="kpi-box">
+                  <div class="kpi-label">Total Materiais</div>
+                  <div class="kpi-val">${totalMats}</div>
+                </div>
+                <div class="kpi-box warn">
+                  <div class="kpi-label">Materiais Críticos</div>
+                  <div class="kpi-val">${totalCrit}</div>
+                </div>
+              </div>
 
-      <div class="print-box">
-        <h3>Alinhamento do Supervisor (Valmir)</h3>
-        <div><strong>Diretrizes / Prioridades:</strong> ${esc(sup?.alinhamento || '-')}</div>
-        <div style="margin-top:6px;"><strong>Interferências / Pendências Gerais:</strong> ${esc(sup?.pendencias || '-')}</div>
-      </div>
+              <div class="print-box">
+                <h3>Alinhamento do Supervisor (${esc(supNome)})</h3>
+                <div><strong>Diretrizes / Prioridades:</strong><div class="pre-text">${esc(sup?.alinhamento || '-')}</div></div>
+                <div style="margin-top:6px;"><strong>Interferências / Pendências Gerais:</strong><div class="pre-text">${esc(sup?.pendencias || '-')}</div></div>
+              </div>
 
-      <div class="print-box">
-        <h3>Status Consolidado das Equipes</h3>
-        <table class="print-table">
-          <thead>
-            <tr>
-              <th>Encarregado</th>
-              <th>Frente / Local</th>
-              <th>Efetivo</th>
-              <th>Materiais</th>
-              <th>Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${linhasResumo.join('')}
-          </tbody>
-        </table>
-      </div>
+              <div class="print-box">
+                <h3>Status Consolidado das Equipes</h3>
+                <table class="print-table">
+                  <thead>
+                    <tr>
+                      <th>Encarregado</th>
+                      <th>Frente / Local</th>
+                      <th>Efetivo</th>
+                      <th>Materiais</th>
+                      <th>Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    ${linhasResumo.join('')}
+                  </tbody>
+                </table>
+              </div>
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
 
     <div class="print-page">
-      <div class="print-header">
-        <div>
-          <div class="print-title">Detalhamento por Equipe</div>
-          <div class="print-sub">Folha 2/2 — Avanço, Chamada e Materiais</div>
-        </div>
-        <div style="text-align:right;">
-          <strong>Data:</strong> ${dataBR}
-        </div>
-      </div>
-      ${blocosDetalhe.join('')}
+      <table class="print-sheet">
+        ${headerRepetido}
+        <tbody>
+          <tr>
+            <td>
+              <div class="print-header">
+                <div>
+                  <div class="print-title">Detalhamento por Equipe</div>
+                  <div class="print-sub">Folha 2/2 — Avanço, Chamada e Materiais</div>
+                </div>
+                <div style="text-align:right;">
+                  <strong>Data:</strong> ${dataBR}
+                </div>
+              </div>
+              ${blocosDetalhe.join('')}
+            </td>
+          </tr>
+        </tbody>
+      </table>
     </div>
   `;
 
@@ -1028,6 +1162,12 @@ window.addEventListener('online', () => {
 });
 
 window.addEventListener('DOMContentLoaded', () => {
+  habilitarAutoNumeracao('mAvanco');
+  habilitarAutoNumeracao('mObs');
+  habilitarAutoNumeracao('supAlinhamento');
+  habilitarAutoNumeracao('supPendencias');
+
+  document.getElementById('supNome').value = supervisorNome || 'Valmir';
   atualizarTelaBloqueio();
   renderTudo();
   if (chaveAcesso) {
