@@ -1091,8 +1091,8 @@ function gerarRelatorioPDF() {
 
   const linhasResumo = [];
   const blocosDetalhe = [];
-
-  equipes.forEach(eq => {
+const equipesVisiveis = equipes.filter(eq => !equipeEstaExcluida(eq.id, eq.nome));
+  equipesVisiveis.forEach(eq => {
     const r = registros[chaveDia(eq.id)];
     if (r) {
       eqLancadas++;
@@ -1200,7 +1200,7 @@ function gerarRelatorioPDF() {
               <div class="kpi-grid">
                 <div class="kpi-box">
                   <div class="kpi-label">Equipes Lançadas</div>
-                  <div class="kpi-val">${eqLancadas}/${equipes.length}</div>
+                  <div class="kpi-val">${eqLancadas}/${equipesVisiveis.length}</div>
                 </div>
                 <div class="kpi-box">
                   <div class="kpi-label">Efetivo Presente</div>
